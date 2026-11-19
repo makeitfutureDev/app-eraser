@@ -1,0 +1,23 @@
+# App Eraser security and privacy review
+
+Reviewed 2026-11-11 for the Makeitfuture distribution.
+
+Replaced CDN styles/fonts with bundled assets. HTTP(S)/WebSocket resource requests and external renderer navigation are blocked. Removed upstream updater/native updater addon. Application names render as text; filenames are not interpolated into shell commands. Confirmed removal uses recoverable shell.trashItem.
+
+Verification: 22 unit tests pass; lint passes with pre-existing console warnings; production npm dependency audit has zero known vulnerabilities. Electron is pinned at 45.3.0.
+
+Limits: The local renderer still uses Node APIs for application/file discovery. Remote content is blocked and untrusted filenames are never interpreted as HTML. No deletion was executed during QA.
+
+All updates are installed through Makeitfuture Apps. This app contains no Sparkle framework. No app-originated external services are enabled. Deliberate user navigation is separate from transmitting stored application data. Source review, dependency scanning and regression tests do not establish the absence of every possible vulnerability.
+
+Publication is blocked unless SECURITY_REVIEW.json matches the current source, build and immutable installer SHA-256. A source or installer change requires another review.
+
+Final installation verification: all 17 catalogue checks passed, including nine real signed public downloads/isolated installs. Catalogue-managed feeds explicitly sign installer payloads even though app bundles contain no Sparkle metadata. Publication independently verifies each payload signature with CryptoKit.
+
+Local build 4 review, 2026-11-13: removed the crashing native icon IPC endpoint; selection uses a bundled SVG and now handles scan failures. Rechecked runtime networking, subprocess arguments, renderer output and Trash IPC: existing external request/navigation blocks remain; no new dependencies or external services were added. Folder reads now have five-second deadlines and the UI reports incomplete scans; missing directories are ignored. The underlying OS reads are not cancellable and can retain worker threads. All 28 tests pass; lint has zero errors and six existing console warnings; production dependency audit reports zero vulnerabilities. The renderer still has Node access for local discovery. No removal was executed. SECURITY_REVIEW.json remains the historical build 3 installer record; publication of build 4 requires a fresh final-installer-matched review and signed feed.
+
+Live QA additionally found that the upstream publisher-namespace pattern selected unrelated Makeitfuture app data. Removed publisher-prefix matching; only app-name variations and the complete bundle identifier are used. Added a regression proving Finicky does not match Input Studio or the catalogue. No deletion was performed.
+
+Final read-only UI check: Finicky selection completed and returned five app-specific items, excluding the unrelated publisher-wide results observed before the matcher correction. No files were moved to Trash.
+
+Final local installation: build 4 app notarization `80b97d6c-d9fa-4aec-a388-c7c05d082b36` Accepted; ticket stapled and validated; strict deep signatures and Gatekeeper passed. Installed to `/Applications/App Eraser.app`, verified executable/app.asar match the signed build and opened the installed UI. Original installed build 3 is retained in `build/local-crash-fix/installed-build3/App Eraser.app`. No user settings or app data were removed. Public feed and downloads remain at build 3; no build 4 DMG was published.

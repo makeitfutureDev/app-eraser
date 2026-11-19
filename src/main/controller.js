@@ -1,11 +1,8 @@
-const { ipcRenderer, shell } = require('electron');
-const os = require('os');
+const { ipcRenderer, shell, webUtils } = require('electron');
 const path = require('path');
 
-const { execSync } = require('child_process');
-const fileIcon = require('file-icon');
+const { execFileSync } = require('child_process');
 
-const { mojaveDarwinMinVersion } = require('../../utils/config');
 const { findAppFilesToRemove } = require('./index');
 
 const dropZone = document.getElementById('drag-drop-zone');
@@ -24,8 +21,6 @@ let globAppName = '';
 
 const isValidApp = (appPath) => path.extname(appPath) === '.app';
 
-const getAppIcon = (bundleId) => fileIcon.buffer(bundleId);
-
 const getSelectedFiles = () => [...document.querySelectorAll('input[name=checkbox]:checked')].map(
   (item) => item.value,
 );
@@ -40,54 +35,29 @@ function clearList() {
   removeChildren(fileList);
   dropZoneText.innerHTML = 'Drag and Drop App Here';
   filesHeaderSubtitle.innerHTML = 'Related Files';
+  filesHeaderSubtitle.title = '';
   dropZoneImage.src = addFileImage;
   deleteButton.disabled = true;
 }
 
 async function closeRunningApplication() {
-  try {
-    await execSync(`osascript -e 'quit app "${globAppName}"'`);
-  } catch (err) {
-    console.error(err);
-    ipcRenderer.send('handleError', 'Unable to close running application');
-  }
+  const script = 'on run argv\nquit application (item 1 of argv)\nend run';
+  execFileSync('/usr/bin/osascript', ['-e', script, '--', globAppName]);
 }
 
 async function moveFilesToTrash() {
   try {
-    closeRunningApplication();
-    const selectedFiles = getSelectedFiles();
-
-    const spOptions = {
-      name: 'App Eraser',
-    };
-
-    const posixFile = `POSIX file \\"${selectedFiles.join(
-      '\\", POSIX file \\"',
-    )}\\"`;
-
-    await execSync(
-      `osascript -e "tell application \\"Finder\\" to delete { ${posixFile} } "`,
-      spOptions,
-    ).toString();
+    await closeRunningApplication();
+    await ipcRenderer.invoke('trashSelectedFiles', getSelectedFiles());
     clearList();
-  } catch (err) {
-    console.error(err);
-    ipcRenderer.send(
-      'handleError',
-      `Please update your permissions in System Preferences > Security and Privacy > Privacy > Automation and enable the Finder permission for App Eraser.
-      \r\nYou can learn more about permissions in the Permissions screen under Help in the tool bar.`,
-    );
+  } catch (error) {
+    ipcRenderer.send('handleError', error.message);
   }
 }
 
 async function getBundleIdentifier(appName) {
-  const bundleId = await execSync(
-    `osascript -e 'id of app "${appName}"'`,
-  ).toString();
-  console.log('bundleId', bundleId);
-  // remove empty space at end of string
-  return bundleId.substring(0, bundleId.length - 1);
+  const script = 'on run argv\nreturn id of application (item 1 of argv)\nend run';
+  return execFileSync('/usr/bin/osascript', ['-e', script, '--', appName]).toString().trim();
 }
 
 function appNameFromPath(appPath) {
@@ -148,35 +118,35 @@ function listItem(filePath, index) {
 async function appSelectionHandler(appPath) {
   loadingContainer.style.display = 'flex';
   clearList();
-  if (isValidApp(appPath)) {
-    globAppName = appNameFromPath(appPath);
-    const bundleId = await getBundleIdentifier(globAppName);
-    if (os.release() > mojaveDarwinMinVersion) {
-      try {
-        const appIconBuffer = await getAppIcon(bundleId);
-        dropZoneImage.src = `data:image/png;base64,${appIconBuffer.toString(
-          'base64',
-        )}`;
-      } catch (err) {
-        dropZoneImage.src = filesImage;
-      }
-    } else {
+  try {
+    if (isValidApp(appPath)) {
+      globAppName = appNameFromPath(appPath);
+      const bundleId = await getBundleIdentifier(globAppName);
+      // Electron's native getFileIcon crashes its worker on macOS 26.
+      // Use the bundled icon: native fatal errors cannot be caught in JavaScript.
       dropZoneImage.src = filesImage;
+
+      const appFiles = await findAppFilesToRemove(globAppName, bundleId);
+      appFiles.forEach((filePath, i) => {
+        listItem(filePath, i);
+      });
+
+      dropZoneText.textContent = globAppName;
+      const unavailable = appFiles.unavailableFolders || [];
+      filesHeaderSubtitle.textContent = `${appFiles.length} Files Found${unavailable.length ? ' (some folders unavailable)' : ''}`;
+      filesHeaderSubtitle.title = unavailable.length
+        ? `Not scanned: ${unavailable.join(', ')}` : '';
+      clearButton.style.display = 'block';
+      deleteButton.disabled = false;
+    } else {
+      ipcRenderer.send('handleError', 'Selected file is not a valid app');
     }
-
-    const appFiles = await findAppFilesToRemove(globAppName, bundleId);
-    appFiles.forEach((filePath, i) => {
-      listItem(filePath, i);
-    });
-
-    dropZoneText.innerHTML = `${globAppName}`;
-    filesHeaderSubtitle.innerHTML = `${appFiles.length} Files Found`;
-    clearButton.style.display = 'block';
-    deleteButton.disabled = false;
-  } else {
-    ipcRenderer.send('handleError', 'Selected file is not a valid app');
+  } catch (error) {
+    clearList();
+    ipcRenderer.send('handleError', error.message);
+  } finally {
+    loadingContainer.style.display = 'none';
   }
-  loadingContainer.style.display = 'none';
 }
 
 async function openAppSelector() {
@@ -214,7 +184,7 @@ dropZone.addEventListener('drop', (event) => {
 
   Object.keys(files).forEach((f) => {
     // Using the path attribute to get absolute file path
-    appSelectionHandler(files[`${f}`].path);
+    appSelectionHandler(webUtils.getPathForFile(files[`${f}`]));
   });
 });
 

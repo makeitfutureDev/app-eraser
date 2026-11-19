@@ -1,10 +1,15 @@
 // Modules to control application life and create native browser window
 const {
-  app, Menu, BrowserWindow, dialog, ipcMain, shell,
+  app, Menu, BrowserWindow, dialog, ipcMain, shell, session,
 } = require('electron');
-const { autoUpdater } = require('electron-updater');
+
 const path = require('path');
-const { issuesURL, releasesURL } = require('./utils/constants');
+const { spawn } = require('child_process');
+const { issuesURL } = require('./utils/constants');
+
+function checkForUpdates() {
+  spawn('/usr/bin/open', ['-b', 'com.makeitfuture.Apps']);
+}
 
 const env = process.env.NODE_ENV;
 if (env === 'development') {
@@ -35,10 +40,6 @@ function createWindow() {
   if (env === 'development') {
     mainWindow.webContents.openDevTools();
   }
-
-  mainWindow.once('ready-to-show', () => {
-    autoUpdater.checkForUpdatesAndNotify();
-  });
 }
 
 function createAboutWindow() {
@@ -103,9 +104,9 @@ const mainMenuTemplate = [
     label: 'Help',
     submenu: [
       {
-        label: 'Check For Updates',
+        label: 'Manage Updates in Makeitfuture Apps',
         click() {
-          shell.openExternal(releasesURL);
+          checkForUpdates();
         },
       },
       {
@@ -134,7 +135,19 @@ const mainMenuTemplate = [
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
+app.on('web-contents-created', (event, contents) => {
+  contents.on('will-navigate', (navigationEvent, url) => {
+    if (!url.startsWith('file://')) navigationEvent.preventDefault();
+  });
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+});
+
 app.whenReady().then(() => {
+  // Bundled UI assets only; no HTTP resources, WebSockets, telemetry, or update calls.
+  session.defaultSession.webRequest.onBeforeRequest(
+    { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
+    (details, callback) => callback({ cancel: true }),
+  );
   createWindow();
 
   app.on('activate', () => {
@@ -213,5 +226,18 @@ ipcMain.on('openURL', async (e, url) => {
   } catch (err) {
     console.error(err);
     handleError(err.message);
+  }
+});
+
+ipcMain.handle('trashSelectedFiles', async (event, paths) => {
+  if (!Array.isArray(paths) || !paths.every((item) => typeof item === 'string' && path.isAbsolute(item))) {
+    throw new Error('Invalid file selection');
+  }
+  // Preserve sequential Trash operations so failures stop at the first file.
+  // eslint-disable-next-line no-restricted-syntax
+  for (const selectedPath of paths) {
+    // Trash preserves recovery and never passes a filename through a shell.
+    // eslint-disable-next-line no-await-in-loop
+    await shell.trashItem(selectedPath);
   }
 });

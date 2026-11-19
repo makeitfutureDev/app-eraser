@@ -86,7 +86,7 @@ describe('getAppNameVariations - Get file patterns from app name and bundleId', 
     appNameVariations.forEach((pattern) => {
       expect(pattern).toEqual(expect.not.stringContaining(' '));
     });
-    expect(appNameVariations).toEqual(expect.arrayContaining(['app*name', 'appname', 'com*test']));
+    expect(appNameVariations).toEqual(expect.arrayContaining(['app*name', 'appname']));
   });
 
   it('creates new pattern if app name contains .', async () => {
@@ -210,4 +210,12 @@ describe('doesFileContainAppPattern - checks if a string contains a string patte
     const result3 = doesFileContainAppPattern(patternArray, bundleId, bundleIdWithStar.padStart(20, 'x').padEnd(20, 'x'));
     expect(result3).toBe(true);
   });
+});
+
+test('a shared publisher ID never selects another app data', async () => {
+  const selectedBundle = 'com.makeitfuture.Finicky';
+  const patterns = await getAppNameVariations('Finicky', selectedBundle);
+  expect(doesFileContainAppPattern(patterns, selectedBundle, 'com.makeitfuture.InputStudio.plist'.toLowerCase())).toBe(false);
+  expect(doesFileContainAppPattern(patterns, selectedBundle, 'com.makeitfuture.Apps'.toLowerCase())).toBe(false);
+  expect(doesFileContainAppPattern(patterns, selectedBundle, 'com.makeitfuture.Finicky.plist'.toLowerCase())).toBe(true);
 });

@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "reviewedAt": "2026-11-11",
+  "build": 3,
+  "sourceSHA256": "6003c1c3b22d5983d091ac6d1e2ffb5b6af6ada25e29c3aeef6cb09c5824d3c8",
+  "installer": "AppEraser-3.dmg",
+  "installerSHA256": "403fdf87453a54509e2fcda218e10c998fb9bb8e6d00010180f31bcf5772ec41",
+  "externalServiceRequests": "disabled",
+  "allowedAppServiceDestinations": [],
+  "explicitUserNavigation": "allowed in the chosen browser",
+  "evidence": "SECURITY_REVIEW.md",
+  "limitations": "Local renderer Node APIs remain for file discovery; remote content/navigation is blocked.",
+  "payloadSignature": "Ed25519 verified with the existing catalogue public key"
+}

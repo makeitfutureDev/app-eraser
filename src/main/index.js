@@ -19,20 +19,13 @@ function replaceSpaceCharacters(str) {
     .replaceAll('.', '*');
 }
 
-// return array of app name variations using the app name and bundleId
-async function getAppNameVariations(appName, bundleId) {
+// Match the selected app, never its shared publisher namespace.
+async function getAppNameVariations(appName) {
   const patternArray = [replaceSpaceCharacters(appName)];
 
   // if app name contains a '.' (e.g test.com), add first component to array (e.g test)
   const appNameComponents = normalizeString(appName).split('.');
   if (appNameComponents) patternArray.push(appNameComponents[0]);
-
-  // if bundleId contains more than 2 components (e.g com.test.app)
-  // add first two components to list (com.test)
-  const bundleIdComponents = normalizeString(bundleId).split('.');
-  if (bundleIdComponents.length > 2) {
-    patternArray.push(replaceSpaceCharacters(`${bundleIdComponents.slice(0, bundleIdComponents.length - 1).join('.')}`));
-  }
 
   return [...new Set(patternArray)];
 }
@@ -86,6 +79,21 @@ function doesFileContainAppPattern(appNameVariations, bundleId, fileNameToCheck)
   }) !== undefined;
 }
 
+// Protected or offline folders can leave a native directory read waiting indefinitely.
+async function readDirectory(directory, timeoutMs = 5000) {
+  let timer;
+  try {
+    return await Promise.race([
+      fs.readdir(directory),
+      new Promise((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('Folder unavailable')), timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function findAppFilesToRemove(appName, bundleId) {
   try {
     compNameGlob = await getComputerName();
@@ -95,11 +103,13 @@ async function findAppFilesToRemove(appName, bundleId) {
 
     const companyDirs = pathLocations.map((pathLocation) => `${pathLocation}/${appOrg}`);
     const pathsToSearch = [...pathLocations, ...companyDirs];
-    const directoryFilesPromiseArr = pathsToSearch.map((pathLocation) => fs.readdir(pathLocation));
+    const directoryFilesPromiseArr = pathsToSearch.map(
+      (pathLocation) => readDirectory(pathLocation),
+    );
     // files to check
     const directoryFiles = await Promise.allSettled(directoryFilesPromiseArr);
 
-    const appNameVariations = await getAppNameVariations(appName, bundleId);
+    const appNameVariations = await getAppNameVariations(appName);
 
     const filesToRemove = new Set([]);
     directoryFiles.forEach((dir, index) => {
@@ -115,7 +125,12 @@ async function findAppFilesToRemove(appName, bundleId) {
       }
     });
 
-    return [...filesToRemove];
+    const results = [...filesToRemove];
+    results.unavailableFolders = directoryFiles
+      .map((result, index) => (result.status === 'rejected' && result.reason.code !== 'ENOENT'
+        ? pathsToSearch[index] : null))
+      .filter(Boolean);
+    return results;
   } catch (err) {
     console.error(err);
     throw err;
@@ -123,6 +138,7 @@ async function findAppFilesToRemove(appName, bundleId) {
 }
 
 module.exports = {
+  readDirectory,
   replaceSpaceCharacters,
   findAppFilesToRemove,
   getAppNameVariations,

@@ -1,3 +1,7 @@
+> **Makeitfuture source:** [makeitfutureDev/app-eraser](https://github.com/makeitfutureDev/app-eraser), branch `makeitfuture`. Original project: [davunt/app-eraser](https://github.com/davunt/app-eraser).
+
+> **Makeitfuture build:** build with `./scripts/build-makeitfuture.sh`; install and update through Makeitfuture Apps. This version has no embedded Sparkle updater. The original project and its license are credited below and in the app bundle.
+
 <h1 align="center">App Eraser - macOS App Removal Tool</h1>
 
 <div align="center">
