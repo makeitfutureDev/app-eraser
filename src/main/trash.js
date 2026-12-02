@@ -47,7 +47,7 @@ const ADMIN_SCRIPT = `on run argv
   repeat with i from 2 to count of argv
     set cmd to cmd & " " & quoted form of (item i of argv)
   end repeat
-  return do shell script cmd with prompt "App Eraser needs an administrator password to move the selected items to the Trash." with administrator privileges without altering line endings
+  return do shell script cmd with prompt "App Eraser needs an administrator password to finish removing the app you selected." with administrator privileges without altering line endings
 end run`;
 
 const USER_CANCELED = -128;
