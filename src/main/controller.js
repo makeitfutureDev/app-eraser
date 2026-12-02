@@ -41,17 +41,37 @@ function clearList() {
 }
 
 async function closeRunningApplication() {
-  const script = 'on run argv\nquit application (item 1 of argv)\nend run';
-  execFileSync('/usr/bin/osascript', ['-e', script, '--', globAppName]);
+  const script = 'on run argv\nif application (item 1 of argv) is running then quit application (item 1 of argv)\nend run';
+  try {
+    execFileSync('/usr/bin/osascript', ['-e', script, '--', globAppName], { timeout: 15000 });
+  } catch (error) {
+    // The app may refuse to quit or not be scriptable; removal still continues.
+  }
+}
+
+function keepOnlyFailedItems(failedPaths) {
+  const failed = new Set(failedPaths);
+  [...fileList.children].forEach((row) => {
+    const checkbox = row.querySelector('input[name=checkbox]');
+    if (checkbox && checkbox.checked && !failed.has(checkbox.value)) row.remove();
+  });
+  filesHeaderSubtitle.textContent = `${failed.size} item${failed.size === 1 ? '' : 's'} not removed`;
 }
 
 async function moveFilesToTrash() {
+  loadingContainer.style.display = 'flex';
   try {
     await closeRunningApplication();
-    await ipcRenderer.invoke('trashSelectedFiles', getSelectedFiles());
-    clearList();
+    const result = await ipcRenderer.invoke('trashSelectedFiles', getSelectedFiles());
+    if (result && result.failed && result.failed.length) {
+      keepOnlyFailedItems(result.failed.map((f) => f.path));
+    } else {
+      clearList();
+    }
   } catch (error) {
     ipcRenderer.send('handleError', error.message);
+  } finally {
+    loadingContainer.style.display = 'none';
   }
 }
 

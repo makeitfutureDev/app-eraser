@@ -11,21 +11,23 @@
   </head>
   <body>
     <h1>Permissions</h1>
-    <p>App Eraser requires some permissions in order to find and move files to trash.</p>
-    <p>To allow App Eraser to work properly please do the following:</p>
+    <p>App Eraser asks macOS for these permissions when it needs them. If a removal was blocked, turn App Eraser on in the matching pane and try again.</p>
 
-    <ol>
-      <li>Go to <b>'System Preferences'</b></li>
-      <li>Go to <b>'Security and Privacy'</b></li>
-      <li>Go to the <b>'Privacy'</b> tab</li>
-      <li>Enable the following permissions:</li>
-        <ol type="a">
-          <li>
-            Enable <b>'Finder'</b> access in the <b>'Automation'</b> section.
-            This allows App Eraser to move files to trash
-          </li>
-          <li>Enable the folders you want to allow App Eraser to search in <b>'Files and Folders'</b></li>
-        </ol>
-    </ol>
+    <div class="permission">
+      <h3>App Management</h3>
+      <p>Lets App Eraser move other apps to the Trash.</p>
+      <button data-pane="appManagement">Open App Management</button>
+    </div>
+    <div class="permission">
+      <h3>Automation &rarr; Finder</h3>
+      <p>Lets Finder move items you do not own (for example apps installed with an installer package). Finder asks for your administrator password.</p>
+      <button data-pane="automation">Open Automation</button>
+    </div>
+    <div class="permission">
+      <h3>Full Disk Access (optional)</h3>
+      <p>Lets App Eraser find related files in protected folders such as Containers.</p>
+      <button data-pane="fullDiskAccess">Open Full Disk Access</button>
+    </div>
+    <script src="./index.js"></script>
   </body>
 </html>

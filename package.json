@@ -1,6 +1,6 @@
 {
   "name": "app-eraser",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Remove macOS applications and review their related files before moving them to Trash.",
   "main": "app.js",
   "author": "David H",

@@ -5,3 +5,15 @@ html, body{
 h1{
   text-align: center;
 }
+
+.permission {
+  margin: 0 0 14px;
+}
+
+.permission h3 {
+  margin: 0 0 4px;
+}
+
+.permission p {
+  margin: 0 0 6px;
+}
