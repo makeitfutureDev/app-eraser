@@ -3,67 +3,107 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const {
-  trashPaths, parseFailureLines, parseReceipts, isUserCanceled, ADMIN_SHELL,
+  trashPaths, parseFailureLines, isUserCanceled, ADMIN_SHELL,
 } = require('../../src/main/trash');
 
 const BOX = '/Applications/Box.app';
-const B_APP = '/Applications/B.app';
+const LOGS = '/Users/u/Library/Logs/box';
+const CONTAINER = '/Users/u/Library/Containers/com.box.desktop.findersyncext';
 const NOT_PERMITTED = 'Operation not permitted';
 const denied = () => Promise.reject(new Error('You don’t have permission to access it.'));
 
 describe('trashPaths', () => {
+  const RECEIPTS = ['/private/var/db/receipts/com.box.desktop.installer.bom',
+    '/private/var/db/receipts/com.box.desktop.installer.plist'];
+
+  // Simulated file system: a step "removes" paths by deleting them from this set.
+  const fsWith = (paths) => {
+    const present = new Set(paths);
+    return { present, exists: (p) => present.has(p) };
+  };
+
   it('continues after a failed item instead of stopping', async () => {
     const trashItem = jest.fn((p) => (p === BOX ? denied() : Promise.resolve()));
-    const result = await trashPaths([BOX, '/Users/u/Library/Logs/Box'], { trashItem });
+    const { exists } = fsWith([BOX]);
+    const result = await trashPaths([BOX, LOGS], { trashItem, exists });
     expect(trashItem).toHaveBeenCalledTimes(2);
-    expect(result.trashed).toEqual(['/Users/u/Library/Logs/Box']);
+    expect(result.trashed).toEqual([LOGS]);
     expect(result.failed.map((f) => f.path)).toEqual([BOX]);
   });
 
-  it('hands only the failed items to Finder', async () => {
-    const finderTrash = jest.fn(() => Promise.resolve([]));
+  it('sends every protected item to Finder in ONE call (one password prompt)', async () => {
+    const files = fsWith([BOX, ...RECEIPTS]);
+    const finderTrash = jest.fn((paths) => {
+      paths.forEach((p) => files.present.delete(p));
+      return Promise.resolve({ canceled: false, error: '' });
+    });
     const adminTrash = jest.fn();
-    const result = await trashPaths([BOX, '/tmp/a'], {
-      trashItem: (p) => (p.endsWith('.app') ? denied() : Promise.resolve()),
+    const result = await trashPaths([BOX, LOGS, ...RECEIPTS], {
+      trashItem: (p) => (p === LOGS ? Promise.resolve() : denied()),
       finderTrash,
       adminTrash,
+      exists: files.exists,
     });
-    expect(finderTrash).toHaveBeenCalledWith([BOX]);
+    expect(finderTrash).toHaveBeenCalledTimes(1);
+    expect(finderTrash).toHaveBeenCalledWith([BOX, ...RECEIPTS]);
     expect(adminTrash).not.toHaveBeenCalled();
-    expect(result.trashed.sort()).toEqual([BOX, '/tmp/a']);
+    expect(result.failed).toEqual([]);
+    expect(result.trashed.sort()).toEqual([BOX, LOGS, ...RECEIPTS].sort());
+  });
+
+  it('judges success by whether the item is gone, not by Finder\'s reply', async () => {
+    const files = fsWith([BOX, CONTAINER]);
+    const adminTrash = jest.fn((paths) => {
+      paths.forEach((p) => files.present.delete(p));
+      return Promise.resolve({ failed: [] });
+    });
+    const result = await trashPaths([BOX, CONTAINER], {
+      trashItem: denied,
+      // Finder reports success but leaves the container in place.
+      finderTrash: () => { files.present.delete(BOX); return Promise.resolve({ canceled: false, error: '' }); },
+      adminTrash,
+      exists: files.exists,
+    });
+    expect(adminTrash).toHaveBeenCalledTimes(1);
+    expect(adminTrash).toHaveBeenCalledWith([CONTAINER]);
     expect(result.failed).toEqual([]);
   });
 
-  it('falls back to the administrator step when Finder is not allowed', async () => {
-    const adminTrash = jest.fn(() => Promise.resolve({ failed: [], failedReceipts: [] }));
-    const result = await trashPaths([BOX], {
+  it('falls back to ONE administrator prompt when Finder is not allowed', async () => {
+    const files = fsWith([BOX, ...RECEIPTS]);
+    const adminTrash = jest.fn((paths) => {
+      paths.forEach((p) => files.present.delete(p));
+      return Promise.resolve({ failed: [] });
+    });
+    const result = await trashPaths([BOX, ...RECEIPTS], {
       trashItem: denied,
       finderTrash: () => Promise.reject(new Error('Not authorized to send Apple events to Finder. (-1743)')),
       adminTrash,
+      exists: files.exists,
     });
-    expect(adminTrash).toHaveBeenCalledWith([BOX]);
-    expect(result.trashed).toEqual([BOX]);
+    expect(adminTrash).toHaveBeenCalledTimes(1);
+    expect(adminTrash).toHaveBeenCalledWith([BOX, ...RECEIPTS]);
+    expect(result.trashed).toEqual([BOX, ...RECEIPTS]);
   });
 
-  it('falls back to the administrator step for items Finder could not move', async () => {
-    const adminTrash = jest.fn(() => Promise.resolve({
-      failed: [{ path: B_APP, error: NOT_PERMITTED }], failedReceipts: [],
-    }));
-    const result = await trashPaths(['/Applications/A.app', B_APP], {
+  it('reports what is still there with the administrator step\'s error', async () => {
+    const files = fsWith([CONTAINER]);
+    const result = await trashPaths([CONTAINER], {
       trashItem: denied,
-      finderTrash: (paths) => Promise.resolve(paths.map((p) => ({ path: p, code: -5000, error: 'no access' }))),
-      adminTrash,
+      finderTrash: () => Promise.resolve({ canceled: false, error: 'no access' }),
+      adminTrash: () => Promise.resolve({ failed: [{ path: CONTAINER, error: NOT_PERMITTED }] }),
+      exists: files.exists,
     });
-    expect(result.trashed).toEqual(['/Applications/A.app']);
-    expect(result.failed).toEqual([{ path: B_APP, error: NOT_PERMITTED }]);
+    expect(result.failed).toEqual([{ path: CONTAINER, error: NOT_PERMITTED }]);
   });
 
   it('stops asking when the user cancels the Finder password prompt', async () => {
     const adminTrash = jest.fn();
     const result = await trashPaths([BOX], {
       trashItem: denied,
-      finderTrash: () => Promise.resolve([{ path: BOX, code: -128, error: 'User canceled.' }]),
+      finderTrash: () => Promise.resolve({ canceled: true, error: 'User canceled.' }),
       adminTrash,
+      exists: fsWith([BOX]).exists,
     });
     expect(adminTrash).not.toHaveBeenCalled();
     expect(result.canceled).toBe(true);
@@ -76,6 +116,7 @@ describe('trashPaths', () => {
     const result = await trashPaths([BOX], {
       trashItem: denied,
       adminTrash: () => Promise.reject(err),
+      exists: fsWith([BOX]).exists,
     });
     expect(result.canceled).toBe(true);
     expect(isUserCanceled(err)).toBe(true);
@@ -88,15 +129,6 @@ describe('parseFailureLines', () => {
     expect(parseFailureLines(out, 'FAILED')).toEqual([{ path: '/Applications/X.app', error: 'mv: Operation not permitted' }]);
     expect(parseFailureLines(out, 'FAILEDPKG')).toEqual([{ path: 'com.x.pkg', error: '' }]);
     expect(parseFailureLines('', 'FAILED')).toEqual([]);
-  });
-});
-
-describe('parseReceipts', () => {
-  it('returns third-party receipt ids and never Apple ones', () => {
-    const out = 'volume: /\npath: /Applications/Box.app\n\npkgid: com.box.desktop.installer.desktop\n'
-      + 'pkg-version: 2.40\n\npkgid: com.apple.files.data-template\npkgid: com.box.desktop.installer.desktop\n';
-    expect(parseReceipts(out)).toEqual(['com.box.desktop.installer.desktop']);
-    expect(parseReceipts('')).toEqual([]);
   });
 });
 
