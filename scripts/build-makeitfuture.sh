@@ -25,4 +25,5 @@ else
 fi
 python3 ../.agents/distribution/prepare.py "$PWD" "$PWD/dist/App Eraser.app"
 python3 ../.agents/distribution/sign.py "$PWD" "$PWD/dist/App Eraser.app"
-lipo "dist/App Eraser.app/Contents/MacOS/App Eraser" -verify_arch arm64 x86_64
+archs=$(lipo -archs "dist/App Eraser.app/Contents/MacOS/App Eraser")
+[[ "$archs" == *x86_64* && "$archs" == *arm64* ]] || { echo "Not universal: $archs"; exit 1; }
