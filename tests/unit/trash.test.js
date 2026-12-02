@@ -3,7 +3,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const {
-  trashPaths, parseFailureLines, isUserCanceled, ADMIN_SHELL,
+  trashPaths, parseFailureLines, parseReceipts, isUserCanceled, ADMIN_SHELL,
 } = require('../../src/main/trash');
 
 const BOX = '/Applications/Box.app';
@@ -88,6 +88,15 @@ describe('parseFailureLines', () => {
     expect(parseFailureLines(out, 'FAILED')).toEqual([{ path: '/Applications/X.app', error: 'mv: Operation not permitted' }]);
     expect(parseFailureLines(out, 'FAILEDPKG')).toEqual([{ path: 'com.x.pkg', error: '' }]);
     expect(parseFailureLines('', 'FAILED')).toEqual([]);
+  });
+});
+
+describe('parseReceipts', () => {
+  it('returns third-party receipt ids and never Apple ones', () => {
+    const out = 'volume: /\npath: /Applications/Box.app\n\npkgid: com.box.desktop.installer.desktop\n'
+      + 'pkg-version: 2.40\n\npkgid: com.apple.files.data-template\npkgid: com.box.desktop.installer.desktop\n';
+    expect(parseReceipts(out)).toEqual(['com.box.desktop.installer.desktop']);
+    expect(parseReceipts('')).toEqual([]);
   });
 });
 

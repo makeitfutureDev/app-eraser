@@ -97,13 +97,20 @@ async function adminTrash(paths, receipts = [], trashDir = path.join(os.homedir(
   };
 }
 
+// pkgutil --file-info output -> receipt ids. Apple's own receipts (macOS, Xcode, Safari's
+// com.apple.files.data-template) are never offered for removal.
+function parseReceipts(output) {
+  return [...new Set(String(output || '').split('\n')
+    .map((l) => /^pkgid:\s*(\S+)/.exec(l.trim()))
+    .filter(Boolean)
+    .map((m) => m[1])
+    .filter((id) => !id.startsWith('com.apple.')))];
+}
+
 // Installer receipts (pkgutil ids) that own an app bundle, e.g. Box.app -> com.box.desktop.
 async function receiptsFor(appPath) {
   try {
-    const out = await run(PKGUTIL, ['--file-info', appPath], 20000);
-    return [...new Set(out.split('\n')
-      .map((l) => /^pkgid:\s*(\S+)/.exec(l.trim()))
-      .filter(Boolean).map((m) => m[1]))];
+    return parseReceipts(await run(PKGUTIL, ['--file-info', appPath], 20000));
   } catch (err) {
     return [];
   }
@@ -179,6 +186,7 @@ module.exports = {
   finderTrash,
   adminTrash,
   receiptsFor,
+  parseReceipts,
   isUserCanceled,
   parseFailureLines,
   ADMIN_SHELL,
