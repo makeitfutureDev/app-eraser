@@ -35,3 +35,4 @@ assets/icon
 !/scripts/build-makeitfuture.sh
 !/scripts/release-makeitfuture.sh
 !/scripts/publish-makeitfuture.sh
+!/scripts/merge-universal.py
