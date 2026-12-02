@@ -1,14 +1,14 @@
 {
   "status": "passed",
-  "reviewedAt": "2026-11-11",
-  "build": 3,
-  "sourceSHA256": "6003c1c3b22d5983d091ac6d1e2ffb5b6af6ada25e29c3aeef6cb09c5824d3c8",
-  "installer": "AppEraser-3.dmg",
-  "installerSHA256": "403fdf87453a54509e2fcda218e10c998fb9bb8e6d00010180f31bcf5772ec41",
+  "reviewedAt": "2026-12-03",
+  "build": 5,
+  "sourceSHA256": "e8c886ef4919c4390e9cd016e1dc283fa601d8f3d52b544988b2f09baa880745",
+  "installer": "AppEraser-5.dmg",
+  "installerSHA256": "21e0a3e0d0f9598b6ede115f2b344dbbe6d2b85fb36f6bed8fb1c1ad9c692800",
   "externalServiceRequests": "disabled",
   "allowedAppServiceDestinations": [],
   "explicitUserNavigation": "allowed in the chosen browser",
   "evidence": "SECURITY_REVIEW.md",
-  "limitations": "Local renderer Node APIs remain for file discovery; remote content/navigation is blocked.",
+  "limitations": "Local renderer Node APIs remain for file discovery; remote content/navigation is blocked. Removal of root-owned items uses Finder or a user-approved administrator prompt that moves items to ~/.Trash; not exercised over SSH.",
   "payloadSignature": "Ed25519 verified with the existing catalogue public key"
 }

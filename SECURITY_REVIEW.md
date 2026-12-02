@@ -21,3 +21,21 @@ Live QA additionally found that the upstream publisher-namespace pattern selecte
 Final read-only UI check: Finicky selection completed and returned five app-specific items, excluding the unrelated publisher-wide results observed before the matcher correction. No files were moved to Trash.
 
 Final local installation: build 4 app notarization `80b97d6c-d9fa-4aec-a388-c7c05d082b36` Accepted; ticket stapled and validated; strict deep signatures and Gatekeeper passed. Installed to `/Applications/App Eraser.app`, verified executable/app.asar match the signed build and opened the installed UI. Original installed build 3 is retained in `build/local-crash-fix/installed-build3/App Eraser.app`. No user settings or app data were removed. Public feed and downloads remain at build 3; no build 4 DMG was published.
+
+## Build 5 review — 2026-12-03 (1.0.1, published)
+
+Scope: fix for "couldn't be moved to the trash because you don't have permission" on apps installed by an installer package (root-owned bundles such as Box.app). Source `makeitfuture` @ dd59588.
+
+Changes reviewed:
+- `src/main/trash.js` (new): per-item `shell.trashItem`; items that fail go to Finder (`osascript`, `tell application "Finder" to delete`), which asks for an administrator password itself and keeps Put Back; if Finder automation is denied, one `do shell script … with administrator privileges` moves the remaining items into the user's `~/.Trash` with `/bin/mv` (never `rm`). The shell script is a constant; every path and receipt id is a separate positional argument, quoted with AppleScript `quoted form of`. A regression test runs that exact script on names containing spaces, quotes and `$(…)`: nothing is executed, nothing is overwritten (name collisions get a time suffix), missing paths are skipped.
+- Installer receipts: `pkgutil --file-info <app>` before removal; `com.apple.*` receipts are never offered; `pkgutil --forget` runs only after an explicit "Remove Record" confirmation and an administrator prompt. It removes the receipt record only, no files.
+- Paths reaching the main process are still validated as absolute strings and come from the app's own scan (children of the search folders) plus the user's checkbox selection. As before, the renderer has Node access for local discovery, so the IPC handler is not a new privilege boundary; elevation always needs the user's password in a macOS prompt.
+- `openPrivacyPane` IPC opens only three fixed `x-apple.systempreferences:` URLs (App Management, Automation, Full Disk Access) from an allow-list.
+- Removed the "Manage Updates in Makeitfuture Apps" menu item (and its `open -b com.makeitfuture.Apps` spawn).
+- Build: container-packaged arm64/x64 Electron 45.3.0 bundles (signing off) joined on DevTest with `scripts/merge-universal.py` (lipo for differing Mach-O files; every other file must be identical; arch-specific v8 snapshots kept). Signed with the shared Developer ID identity, hardened runtime, existing entitlements unchanged.
+
+Network: no new destinations. The HTTP(S)/WebSocket request block and navigation block are unchanged; external service requests remain disabled.
+
+Verification: 37 unit tests pass (9 new); lint has zero errors (six existing console warnings); production `npm audit` reports zero vulnerabilities. Notarized and stapled app and DMG; strict deep signature and Gatekeeper accepted; payload Ed25519 signature verified against the catalogue key.
+
+Limits: the Finder and administrator prompts cannot be exercised over SSH on DevTest, so the removal of a root-owned app was not executed during QA; Tiberiu tests it through the catalogue. Apps protected by macOS App Management may still need App Eraser enabled in Privacy & Security; the failure dialog links there.

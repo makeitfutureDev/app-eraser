@@ -45,3 +45,11 @@ Final local installation: build 4 app notarization `80b97d6c-d9fa-4aec-a388-c7c0
 ## GitHub fork — 2026-11-19
 
 Source fork: https://github.com/makeitfutureDev/app-eraser, branch `makeitfuture`. `origin` points to the Makeitfuture fork; `upstream` preserves davunt/app-eraser. The branch saves the current local Makeitfuture changes and preserves upstream history/licenses. Release artifacts, credentials and signing material remain excluded. Shared release helpers in the parent workspace’s `.agents/distribution/` are required and are not part of this app repository. This source backup does not publish a new installer or renew a historical security review.
+
+## Published release — 2026-12-03, 1.0.1 (5)
+
+Fixes "couldn't be moved to the trash because you don't have permission" for root-owned apps installed by a .pkg (e.g. Box): per-item Trash that continues after errors, Finder fallback (admin password prompt, Put Back works), administrator fallback moving leftovers into ~/.Trash, optional `pkgutil --forget` for non-Apple receipts, failure report with Privacy & Security buttons. "Manage Updates in Makeitfuture Apps" menu item removed.
+
+Built on DevTest: the arm64 and x64 bundles are packaged in the agent container (`npm ci --ignore-scripts`, `electron-builder --mac dir --arm64|--x64 --publish never`, signing off) and passed as `APP_ERASER_ARM64_TGZ`/`APP_ERASER_X64_TGZ`; `scripts/merge-universal.py` joins them. Release with `.agents/release-one.sh "App Eraser" app-eraser` after staging the live appcast.xml and every historical DMG/source zip in `releases/`.
+
+Installer: https://public.makeitfuture.eu/app-eraser/AppEraser-5.dmg (SHA-256 21e0a3e0d0f9598b6ede115f2b344dbbe6d2b85fb36f6bed8fb1c1ad9c692800). Feed keeps build 3. Security review in SECURITY_REVIEW.md/.json (gate verified). Removal of a root-owned app was not executed during QA (prompts can't run over SSH).
