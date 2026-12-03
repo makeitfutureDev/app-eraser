@@ -39,3 +39,20 @@ Network: no new destinations. The HTTP(S)/WebSocket request block and navigation
 Verification: 37 unit tests pass (9 new); lint has zero errors (six existing console warnings); production `npm audit` reports zero vulnerabilities. Notarized and stapled app and DMG; strict deep signature and Gatekeeper accepted; payload Ed25519 signature verified against the catalogue key.
 
 Limits: the Finder and administrator prompts cannot be exercised over SSH on DevTest, so the removal of a root-owned app was not executed during QA; Tiberiu tests it through the catalogue. Apps protected by macOS App Management may still need App Eraser enabled in Privacy & Security; the failure dialog links there.
+
+## Build 6 review — 2026-12-03 (1.0.2, published)
+
+Tiberiu's test of build 5 on Box: macOS asked for the password about 10 times and 4 items stayed (two Box containers in ~/Library/Containers, ~/Library/Application Support/box, ~/Library/Logs/box). Cause: build 5 sent each protected item to Finder separately, so every root-owned file (each receipt .bom/.plist in /private/var/db/receipts) raised its own prompt, and success was read from Finder's reply.
+
+Changes reviewed (`src/main/trash.js`, `app.js`):
+- All items that `shell.trashItem` could not move go to Finder in ONE `delete` command (one password prompt). Missing paths are skipped when building the alias list.
+- Whatever still exists afterwards goes to ONE administrator prompt; the constant shell script moves each path (positional argument, `quoted form of`) into `~/.Trash` with `/bin/mv`, never `rm`, never overwriting.
+- An item counts as removed only when `lstat` says it is gone.
+- Removed the separate `pkgutil --forget` step and its dialog: the scan already lists receipt files in /private/var/db/receipts, so they are removed in the same batch. No `pkgutil` call remains.
+- The failure dialog opens only the fixed Full Disk Access settings URL.
+
+Network: unchanged; external service requests remain disabled. No new dependencies.
+
+Verification: 37 unit tests pass (batching, existence-based success, cancel handling, and the exact admin shell script on hostile file names); lint has zero errors (six existing console warnings); production `npm audit` zero vulnerabilities. Notarized/stapled app and DMG, Gatekeeper accepted, payload Ed25519 signature verified.
+
+Limits: the Finder/administrator prompts cannot run over SSH on DevTest; the Box removal is tested by Tiberiu through the catalogue. Other apps' containers may still need Full Disk Access for App Eraser.

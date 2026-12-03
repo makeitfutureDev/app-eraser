@@ -53,3 +53,7 @@ Fixes "couldn't be moved to the trash because you don't have permission" for roo
 Built on DevTest: the arm64 and x64 bundles are packaged in the agent container (`npm ci --ignore-scripts`, `electron-builder --mac dir --arm64|--x64 --publish never`, signing off) and passed as `APP_ERASER_ARM64_TGZ`/`APP_ERASER_X64_TGZ`; `scripts/merge-universal.py` joins them. Release with `.agents/release-one.sh "App Eraser" app-eraser` after staging the live appcast.xml and every historical DMG/source zip in `releases/`.
 
 Installer: https://public.makeitfuture.eu/app-eraser/AppEraser-5.dmg (SHA-256 21e0a3e0d0f9598b6ede115f2b344dbbe6d2b85fb36f6bed8fb1c1ad9c692800). Feed keeps build 3. Security review in SECURITY_REVIEW.md/.json (gate verified). Removal of a root-owned app was not executed during QA (prompts can't run over SSH).
+
+## Published release — 2026-12-03, 1.0.2 (6)
+
+Build 5 asked for the password once per protected item (~10 prompts for Box: each /var/db/receipts file) and left 4 items. Build 6 batches: one Finder delete for everything trashItem could not move, then one administrator prompt for what still exists; success = the item is gone (lstat). The pkgutil --forget dialog is removed (receipt files are already in the scan). Installer SHA-256 f7aad22e85d6409c67f57d05aabac29b0a3f147848bf5aec267bde8bb260ca03; feed keeps builds 5 and 3.
