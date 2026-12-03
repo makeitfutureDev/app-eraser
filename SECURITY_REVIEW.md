@@ -56,3 +56,14 @@ Network: unchanged; external service requests remain disabled. No new dependenci
 Verification: 37 unit tests pass (batching, existence-based success, cancel handling, and the exact admin shell script on hostile file names); lint has zero errors (six existing console warnings); production `npm audit` zero vulnerabilities. Notarized/stapled app and DMG, Gatekeeper accepted, payload Ed25519 signature verified.
 
 Limits: the Finder/administrator prompts cannot run over SSH on DevTest; the Box removal is tested by Tiberiu through the catalogue. Other apps' containers may still need Full Disk Access for App Eraser.
+
+## Build 7 review — 2026-12-03 (1.0.3, published)
+
+Tiberiu asked to give App Eraser Full Disk Access by default. macOS never lets an app grant itself Full Disk Access; only the user (System Settings) or an MDM PPPC profile can. Build 7 asks for it clearly:
+- `src/main/permissions.js` (new): detects Full Disk Access by opening (read-only, then closing) the per-user TCC database, the system TCC database or Safari bookmarks. Nothing is read or parsed; only whether `open` is refused (EPERM/EACCES). If no probe exists, it reports "on" so it never nags without evidence.
+- First launch without access: one explanation dialog with "Open System Settings" (fixed `x-apple.systempreferences:…Privacy_AllFiles` URL); a marker file in the app's own userData folder prevents repeats.
+- Main window: a banner at the top of the file list with a Grant Access button while access is off; it re-checks on focus and every 2 s while shown and hides itself once access is on. New IPC `permissionStatus` returns only a boolean.
+
+Network: unchanged; external service requests remain disabled. No new dependencies; no change to the removal path reviewed for build 6.
+
+Verification: 40 unit tests pass (3 new for detection; selection tests updated to allow only the status IPC); lint zero errors (six existing console warnings); production `npm audit` zero vulnerabilities. Notarized/stapled app and DMG, Gatekeeper accepted, payload Ed25519 signature verified.
