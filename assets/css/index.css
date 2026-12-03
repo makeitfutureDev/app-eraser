@@ -172,3 +172,29 @@
     transform: rotate(360deg);
   }
 }
+#fda-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 5px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background-color: #5a4a1e;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 13px;
+}
+
+#fda-banner[hidden] {
+  display: none;
+}
+
+#fda-banner-text {
+  flex: 1;
+}
+
+#fda-grant {
+  flex: none;
+  background-color: #0a84ff;
+  color: #fff;
+  border-radius: 6px;
+}

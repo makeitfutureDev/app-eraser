@@ -17,6 +17,8 @@ function controller() {
   const ipcRenderer = { invoke: jest.fn(), send: jest.fn() };
   const findAppFilesToRemove = jest.fn().mockResolvedValue([testAppPath]);
   const context = vm.createContext({
+    window: { addEventListener() {} },
+    setInterval: () => 0,
     document: {
       getElementById: (id) => {
         if (!elements[id]) elements[id] = element();
@@ -45,7 +47,8 @@ function controller() {
 test('selection lists related files without invoking the native icon API', async () => {
   const c = controller();
   await c.select(testAppPath);
-  expect(c.ipcRenderer.invoke).not.toHaveBeenCalled();
+  // Only the Full Disk Access status check may use IPC; no native icon request.
+  expect(c.ipcRenderer.invoke.mock.calls.filter(([channel]) => channel !== 'permissionStatus')).toEqual([]);
   expect(c.findAppFilesToRemove).toHaveBeenCalledWith('Finicky', 'com.johnste.finicky');
   expect(c.elements[subtitleId].textContent).toBe('1 Files Found');
   expect(c.elements['delete-button'].disabled).toBe(false);

@@ -4,8 +4,10 @@ const {
 } = require('electron');
 
 const path = require('path');
+const fs = require('fs');
 const { issuesURL } = require('./utils/constants');
 const { trashPaths, finderTrash, adminTrash } = require('./src/main/trash');
+const { hasFullDiskAccess } = require('./src/main/permissions');
 
 const PRIVACY_PANES = {
   appManagement: 'x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles',
@@ -38,6 +40,10 @@ function createWindow() {
 
   // and load the main/index.html of the app.
   mainWindow.loadFile('src/main/index.html');
+  mainWindow.webContents.once('did-finish-load', () => {
+    // eslint-disable-next-line no-use-before-define
+    promptForFullDiskAccessOnce();
+  });
 
   if (env === 'development') {
     mainWindow.webContents.openDevTools();
@@ -224,6 +230,32 @@ ipcMain.on('openURL', async (e, url) => {
     handleError(err.message);
   }
 });
+
+ipcMain.handle('permissionStatus', () => ({ fullDiskAccess: hasFullDiskAccess() }));
+
+// First launch without Full Disk Access: explain once. The window banner stays until it is on.
+async function promptForFullDiskAccessOnce() {
+  if (hasFullDiskAccess()) return;
+  const marker = path.join(app.getPath('userData'), 'full-disk-access-prompted');
+  if (fs.existsSync(marker)) return;
+  try {
+    fs.mkdirSync(path.dirname(marker), { recursive: true });
+    fs.writeFileSync(marker, new Date().toISOString());
+  } catch (err) {
+    // Without the marker the explanation may show again next launch; harmless.
+  }
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: 'info',
+    message: 'Give App Eraser Full Disk Access',
+    detail: 'Like other uninstallers, App Eraser needs Full Disk Access to find and remove everything an app '
+      + 'leaves behind, including other apps\' Containers.\n\nIn System Settings → Privacy & Security → '
+      + 'Full Disk Access, turn on App Eraser (if it is not listed, click + and choose it from Applications).',
+    buttons: ['Open System Settings', 'Later'],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response === 0) shell.openExternal(PRIVACY_PANES.fullDiskAccess);
+}
 
 ipcMain.on('openPrivacyPane', (e, key) => {
   if (Object.prototype.hasOwnProperty.call(PRIVACY_PANES, key)) {

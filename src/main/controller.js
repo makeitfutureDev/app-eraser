@@ -13,6 +13,8 @@ const deleteButton = document.getElementById('delete-button');
 const clearButton = document.getElementById('clear-button');
 const loadingContainer = document.getElementById('loading-container');
 const filesHeaderSubtitle = document.getElementById('files-header-subtitle');
+const fdaBanner = document.getElementById('fda-banner');
+const fdaGrantButton = document.getElementById('fda-grant');
 
 const filesImage = '../../assets/img/files.svg';
 const addFileImage = '../../assets/img/add_files.svg';
@@ -212,3 +214,23 @@ dropZone.addEventListener('dragover', (e) => {
   e.preventDefault();
   e.stopPropagation();
 });
+
+// Full Disk Access: shown at the top while it is off, with live status.
+async function refreshPermissionBanner() {
+  try {
+    const status = await ipcRenderer.invoke('permissionStatus');
+    fdaBanner.hidden = status.fullDiskAccess;
+  } catch (error) {
+    fdaBanner.hidden = true;
+  }
+}
+
+fdaGrantButton.addEventListener('click', () => {
+  ipcRenderer.send('openPrivacyPane', 'fullDiskAccess');
+});
+
+window.addEventListener('focus', refreshPermissionBanner);
+setInterval(() => {
+  if (!fdaBanner.hidden) refreshPermissionBanner();
+}, 2000);
+refreshPermissionBanner();
